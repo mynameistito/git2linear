@@ -32,7 +32,7 @@ Archived and disabled repositories are skipped. Ambiguous project matches and du
 
 You can run the checks and build without connecting your GitHub or Linear accounts.
 
-Use **Bun 1.4.4** and a Node version supported by Alchemy. From the repository root:
+Use **Bun 1.5.0** and a Node version supported by Alchemy. From the repository root:
 
 ```text
 bun install --frozen-lockfile
