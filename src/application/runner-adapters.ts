@@ -199,7 +199,6 @@ export const nativeOptions = (
   teamKey: string,
   endpoint?: string
 ): NativeOptions => ({
-  endpoint,
   github: {
     createHook: (repo) => result(github.createHook(repo)),
     deliveries: (repo, id) => result(github.deliveries(repo, id)),
@@ -215,6 +214,7 @@ export const nativeOptions = (
     rename: (id, name) => result(linear.rename(id, name)),
     verifyTeam: (id, key) => result(linear.verifyTeam(id, key)),
   },
+  endpoint,
   owner,
   store,
   teamId,

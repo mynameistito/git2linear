@@ -23,34 +23,34 @@
     "knip": "knip"
   },
   "dependencies": {
-    "effect": "4.2.0"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@alchemy.run/cloudflare": "2.0.0-beta.88",
-    "@cloudflare/vite-plugin": "^2.0.0-beta.v.8",
-    "@cloudflare/workers-types": "^5.20261031.1",
-    "@effect/platform-bun": "4.2.0",
-    "@effect/platform-node": "4.2.0",
-    "@types/bun": "latest",
+    "@cloudflare/vite-plugin": "^2.2.0",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@types/bun": "^1.5.0",
     "alchemy": "2.0.0-beta.88",
-    "cf": "^1.0.0-beta.26",
+    "cf": "^1.2.0",
     "eslint-plugin-github": "6.1.2",
-    "eslint-plugin-jsdoc": "^65.4.2",
-    "eslint-plugin-sonarjs": "^4.2.2",
+    "eslint-plugin-jsdoc": "^65.8.8",
+    "eslint-plugin-sonarjs": "^4.2.3",
     "eslint-plugin-tsdoc": "^0.5.4",
-    "knip": "^6.44.1",
-    "lefthook": "^2.2.2",
-    "oxfmt": "^0.75.0",
-    "oxlint": "^1.90.0",
-    "oxlint-tsgolint": "^7.0.2005",
-    "tsrs": "0.20.1-ts7.1.0-beta",
-    "ultracite": "8.1.0",
-    "varlock": "^1.24.0",
-    "vite": "^8.3.5",
-    "vitest": "5.0.5"
+    "knip": "^6.56.2",
+    "lefthook": "^2.3.3",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.1.2000",
+    "tsrs": "7.1.0",
+    "ultracite": "8.3.2",
+    "varlock": "^1.26.0",
+    "vite": "^8.4.4",
+    "vitest": "5.1.2"
   },
   "overrides": {
     "@effect/platform-node-shared": "4.2.0"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.5.0"
 }

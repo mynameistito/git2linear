@@ -29,8 +29,8 @@ describe("reconciliation", () => {
     identities: [],
     owner: "mynameistito",
     projects: [project],
-    repository,
     teamId: "MY",
+    repository,
   };
 
   const hook: RepositoryHook = {

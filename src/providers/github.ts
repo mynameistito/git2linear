@@ -314,9 +314,9 @@ const makeGitHub = (options: GitHubOptions): Port => {
     deliveries,
     listHooks,
     listRepositories,
-    listRepositoryPage: repositoryPage,
     pingHook,
     repairHook,
+    listRepositoryPage: repositoryPage,
   });
 };
 
@@ -341,7 +341,11 @@ const legacy = async <T>(
 export class GitHubClient {
   /** Native provider operations for Effect consumers. */
   readonly effects: Port;
-  /** Construct the authenticated provider. */
+  /**
+   * Construct the authenticated provider.
+   *
+   * @param options - GitHub authentication and transport settings.
+   */
   constructor(options: GitHubOptions) {
     this.effects = makeGitHub(options);
   }

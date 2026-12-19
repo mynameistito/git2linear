@@ -225,7 +225,7 @@ export class ReconciliationRunner implements StepRunner {
   );
 
   static #output(state: Checkpoint, done = false): StepOutput {
-    return { checkpoint: state, done, summary: state.summary };
+    return { done, checkpoint: state, summary: state.summary };
   }
 
   readonly #record = Effect.fn("Reconciliation.record")(
@@ -348,8 +348,8 @@ export class ReconciliationRunner implements StepRunner {
         identities: yield* store.identities(),
         owner: this.#options.owner,
         projects: state.projects,
-        repository,
         teamId: this.#options.teamId,
+        repository,
       });
 
       if (plan.kind === "skip" || plan.kind === "manual") {
@@ -426,9 +426,9 @@ export class ReconciliationRunner implements StepRunner {
         manualActionRequired: true,
         outcome: "skipped",
         ping: notRequested,
-        plannedActions,
         pushProcessing: "unverified",
         reason: hookPlan.kind === "manual" ? hookPlan.reason : "dry-run-plan",
+        plannedActions,
       });
 
       if (plan.kind === "create" || hookPlan.kind === "create") {
@@ -527,8 +527,8 @@ export class ReconciliationRunner implements StepRunner {
         state.attempts += 1;
 
         const attached = yield* linear.attach({
-          id: yield* store.intent(repository.id, "link"),
           projectId,
+          id: yield* store.intent(repository.id, "link"),
           url: repository.url,
         });
 
@@ -666,10 +666,10 @@ export class ReconciliationRunner implements StepRunner {
 
       yield* this.#record(repository.id, {
         hookId,
-        manualActionRequired: true,
         outcome,
-        ping: ping.ok ? "accepted" : "failed",
         pingDelivery,
+        manualActionRequired: true,
+        ping: ping.ok ? "accepted" : "failed",
         pushProcessing: "unverified",
         reason:
           "native-sync-configuration-and-project-routing-require-supported-api",

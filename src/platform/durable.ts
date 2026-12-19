@@ -188,11 +188,11 @@ const makeStorage = (storage: DurableObjectStorage) => {
 
   const persistence: RunPersistence = {
     get: getRun,
-    getAlarm,
     put: (record) =>
       storageEffect("put-run", async () => {
         await storage.put(RUN, record);
       }),
+    getAlarm,
     schedule,
     start,
   };
@@ -221,8 +221,8 @@ const makeStorage = (storage: DurableObjectStorage) => {
     maintenance,
     markDryRun,
     persistence,
-    readRun: getRun,
     schedule,
+    readRun: getRun,
   };
 };
 
@@ -401,7 +401,12 @@ const alarmEffect = Effect.fn("Reconciler.alarm")(function* alarmEffect(
 export class Reconciler extends DurableObject<Env> {
   readonly #coordinator: RunCoordinator;
   readonly #storage: Storage;
-  /** Platform lifecycle contract. */
+  /**
+   * Platform lifecycle contract.
+   *
+   * @param ctx - Durable Object state.
+   * @param env - Worker bindings.
+   */
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.#storage = makeStorage(ctx.storage);
@@ -419,7 +424,12 @@ export class Reconciler extends DurableObject<Env> {
       fetchEffect(this.#storage, this.#coordinator, this.env, request)
     );
   }
-  /** Platform lifecycle contract. */
+  /**
+   * Platform lifecycle contract.
+   *
+   * @param ctx - Durable Object state.
+   * @param env - Worker bindings.
+   */
   override async alarm(): Promise<void> {
     await Effect.runPromise(alarmEffect(this.#storage, this.#coordinator));
   }
