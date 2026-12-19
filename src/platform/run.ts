@@ -165,15 +165,27 @@ export class RunCoordinator {
   readonly #now: () => number;
   #busy = false;
 
-  /** Construct or invoke the coordinator. */
+  /** Adapt promise-based storage and execution to the coordinator.
+   * @param store - Run storage.
+   * @param runner - Step executor.
+   * @param now - Optional clock.
+   */
   constructor(store: RunStore, runner: StepRunner, now?: () => number);
-  /** Construct or invoke the coordinator. */
+  /** Create a coordinator with native Effect dependencies.
+   * @param options - Persistence, step runner and optional clock.
+   */
   constructor(options: {
     store: RunPersistence;
     runner: NativeStepRunner;
     now?: () => number;
   });
-  /** Construct or invoke the coordinator. */
+  /**
+   * Initialize the coordinator from native dependencies or promise-based adapters.
+   *
+   * @param store - Run storage or native coordinator dependencies.
+   * @param runner - Step executor for the standalone store.
+   * @param now - Clock for the standalone store.
+   */
   constructor(
     store:
       | RunStore
@@ -209,8 +221,8 @@ export class RunCoordinator {
       const requestedId = crypto.randomUUID();
 
       const record = yield* this.#store.start({
-        checkpoint: null,
         dryRun,
+        checkpoint: null,
         failures: 0,
         runId: requestedId,
         startedAt: now,
@@ -304,7 +316,7 @@ export class RunCoordinator {
   async start(dryRun: boolean): Promise<RunRecord> {
     return await Effect.runPromise(this.startEffect(dryRun));
   }
-  /** Construct or invoke the coordinator. */
+  /** Advance the active run and schedule another step if needed. */
   async advance(): Promise<void> {
     await Effect.runPromise(this.advanceEffect());
   }

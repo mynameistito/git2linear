@@ -226,7 +226,12 @@ const legacy = async <T>(
 export class LinearProjects {
   /** Native operations for Effect consumers. */
   readonly effects: LinearOperations;
-  /** Construct a provider with an authorization header and optional transport. */
+  /**
+   * Construct a provider with an authorization header and optional transport.
+   *
+   * @param authorization - Linear authorization header.
+   * @param options - HTTP transport settings.
+   */
   constructor(authorization: string, options: HttpOptions = {}) {
     this.effects = makeLinearOperations(authorization, options);
   }

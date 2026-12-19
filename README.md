@@ -32,7 +32,7 @@ Archived and disabled repositories are skipped. Ambiguous project matches and du
 
 You can run the checks and build without connecting your GitHub or Linear accounts.
 
-Use **Bun 1.4.4** and a Node version supported by Alchemy. From the repository root:
+Use **Bun 1.5.0** and a Node version supported by Alchemy. From the repository root:
 
 ```text
 bun install --frozen-lockfile
@@ -41,6 +41,8 @@ bun run typecheck
 bun run check
 bun run knip
 ```
+
+The `minimatch@^10.2.2` override moves the parser used by `eslint-plugin-tsdoc` to minimatch 11 because Bun reports two advisories for 10.2.6. Remove the override when the parser accepts a patched version and `bun audit`, `bun run check`, and `bun run typecheck` pass without it.
 
 To build without credentials in PowerShell:
 

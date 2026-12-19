@@ -118,7 +118,7 @@ export const requestEffect = Effect.fn("ProviderHttp.request")(
         : options.now();
 
     const networkFailure = (reason: Schema.Schema.Type<typeof FailureReason>) =>
-      new ProviderError({ kind: "network", reason, retryAt: now + 60_000 });
+      new ProviderError({ reason, kind: "network", retryAt: now + 60_000 });
 
     const response = yield* Effect.tryPromise({
       catch: (error) =>

@@ -451,9 +451,9 @@ describe("reconciliation runner regressions", () => {
           ),
       },
       owner: "owner",
-      store,
       teamId: "team",
       teamKey: "MY",
+      store,
     };
 
     const runner = new ReconciliationRunner(options);
@@ -586,9 +586,9 @@ describe("reconciliation runner regressions", () => {
           ),
       },
       owner: "owner",
-      store,
       teamId: "team",
       teamKey: "MY",
+      store,
     });
 
     const result = await runSteps(runner, false, "run", 15);
@@ -707,8 +707,8 @@ describe("reconciliation runner regressions", () => {
                 contentType: "json",
                 endpoint: "https://native.example",
                 events: ["push"],
-                id,
                 insecureSsl: "0",
+                id,
               })),
             }))
           ),

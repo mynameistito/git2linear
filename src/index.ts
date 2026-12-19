@@ -31,12 +31,10 @@ export default {
 
     const url = new URL(request.url);
 
-    if (
-      !(
-        (request.method === "POST" && url.pathname === "/reconcile") ||
-        (request.method === "GET" && url.pathname === "/status")
-      )
-    ) {
+    if (!(
+      (request.method === "POST" && url.pathname === "/reconcile") ||
+      (request.method === "GET" && url.pathname === "/status")
+    )) {
       return Response.json({ error: "not-found" }, { status: 404 });
     }
 
