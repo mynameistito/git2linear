@@ -424,12 +424,7 @@ export class Reconciler extends DurableObject<Env> {
       fetchEffect(this.#storage, this.#coordinator, this.env, request)
     );
   }
-  /**
-   * Platform lifecycle contract.
-   *
-   * @param ctx - Durable Object state.
-   * @param env - Worker bindings.
-   */
+  /** Resume due work and run storage maintenance when the alarm fires. */
   override async alarm(): Promise<void> {
     await Effect.runPromise(alarmEffect(this.#storage, this.#coordinator));
   }
