@@ -180,7 +180,7 @@ export class RunCoordinator {
     now?: () => number;
   });
   /**
-   * Construct or invoke the coordinator.
+   * Initialize the coordinator from native dependencies or promise-based adapters.
    *
    * @param store - Run storage or native coordinator dependencies.
    * @param runner - Step executor for the standalone store.

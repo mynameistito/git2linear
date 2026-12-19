@@ -42,6 +42,8 @@ bun run check
 bun run knip
 ```
 
+The `minimatch@^10.2.2` override moves the parser used by `eslint-plugin-tsdoc` to minimatch 11 because Bun reports two advisories for 10.2.6. Remove the override when the parser accepts a patched version and `bun audit`, `bun run check`, and `bun run typecheck` pass without it.
+
 To build without credentials in PowerShell:
 
 ```powershell
