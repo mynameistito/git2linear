@@ -141,6 +141,8 @@ export class ReconciliationRunner implements StepRunner {
 
   readonly #execute = Effect.fn("Reconciliation.step")(
     function* stepEffect(this: ReconciliationRunner, input: StepInput) {
+      this.#options.store.beginRun?.(input.runId);
+
       const checkpoint =
         input.checkpoint === null
           ? null
