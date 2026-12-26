@@ -7,8 +7,12 @@ import type {
   RepositoryStatus,
   RunnerOptions,
 } from "../../src/application/runner";
-import { CheckpointSchema } from "../../src/application/runner-adapters";
-import type { Project } from "../../src/domain/reconciliation";
+import {
+  adaptLegacy,
+  CheckpointSchema,
+  nativePersistenceService,
+} from "../../src/application/runner-adapters";
+import type { Identity, Project } from "../../src/domain/reconciliation";
 import type { StepOutput } from "../../src/platform/run";
 import { emptySummary } from "../../src/platform/run";
 
@@ -129,6 +133,192 @@ const configuredOptions = (records: RepositoryStatus[]): RunnerOptions => ({
   },
   teamId: "team",
   teamKey: "MY",
+});
+
+const identityFixture = () => {
+  const records = new Map<string, unknown>();
+  const calls = { lists: 0, writes: 0 };
+
+  const storage = {
+    get: () => {
+      throw new Error("unexpected intent read");
+    },
+    list: async ({ prefix }: { prefix: string }) => {
+      calls.lists += 1;
+
+      return await Promise.resolve(
+        new Map([...records].filter(([key]) => key.startsWith(prefix)))
+      );
+    },
+    put: async (key: string, value: string | Identity | RepositoryStatus) => {
+      if (key.startsWith("identity:")) {
+        calls.writes += 1;
+      }
+
+      records.set(key, value);
+      await Promise.resolve();
+    },
+  };
+
+  const runner = () =>
+    ReconciliationRunner.fromNative({
+      ...adaptLegacy(configuredOptions([])),
+      store: nativePersistenceService(storage),
+    });
+
+  return { calls, records, runner, storage };
+};
+
+const repositories = Array.from({ length: 10 }, (_, id) => ({
+  id,
+  archived: false,
+  disabled: false,
+  name: `repo-${id}`,
+  owner: "owner",
+  url: `https://github.com/owner/repo-${id}`,
+}));
+
+const reconcile = (index: number, runId = "warm") => ({
+  checkpoint: {
+    index,
+    repositories,
+    attempts: 0,
+    change: "none",
+    cursor: null,
+    page: 1,
+    phase: "reconcile",
+    projects: repositories.map(({ id, name, url }) => ({
+      name,
+      archived: false,
+      id: String(id),
+      teamIds: ["team"],
+      urls: [url],
+    })),
+    summary: emptySummary(),
+  },
+  dryRun: false,
+  runId,
+});
+
+describe("durable identities", () => {
+  it("lists once per warm run and reloads after eviction", async () => {
+    const { calls, records, runner } = identityFixture();
+    const warm = runner();
+
+    for (const { id, url } of repositories) {
+      records.set(`identity:${id}`, {
+        projectId: String(id),
+        repositoryId: id,
+        repositoryUrl: url,
+      });
+    }
+
+    await Effect.runPromise(
+      Effect.all(
+        repositories.map(({ id }) => warm.stepEffect(reconcile(id))),
+        { concurrency: 1 }
+      )
+    );
+    expect(calls).toStrictEqual({ lists: 1, writes: 0 });
+    await warm.step(reconcile(0, "next"));
+    await runner().step(reconcile(1, "next"));
+    expect(calls).toStrictEqual({ lists: 3, writes: 0 });
+  });
+
+  it("discards partial reads and rewrites changed or noncanonical values", async () => {
+    const { calls, records, runner } = identityFixture();
+    const warm = runner();
+    records.set("identity:0", {
+      projectId: "0",
+      repositoryId: 0,
+      repositoryUrl: "old",
+    });
+    records.set("identity:1", null);
+    await expect(warm.step(reconcile(0))).rejects.toMatchObject({
+      operation: "decode-identity",
+    });
+    records.set("identity:1", {
+      extra: true,
+      projectId: "1",
+      repositoryId: 1,
+      repositoryUrl: "https://github.com/owner/repo-1",
+    });
+    await warm.step(reconcile(0));
+    await warm.step(reconcile(1));
+    await warm.step(reconcile(0));
+    expect(calls).toStrictEqual({ lists: 2, writes: 2 });
+    expect(records.get("identity:1")).not.toHaveProperty("extra");
+  });
+
+  it("updates the canonical key and keeps conflicting evidence under other keys", async () => {
+    const { calls, records, runner } = identityFixture();
+    const warm = runner();
+
+    const saved = {
+      projectId: "0",
+      repositoryId: 0,
+      repositoryUrl: "https://github.com/owner/repo-0",
+    };
+
+    records.set("identity:legacy", saved);
+    records.set("identity:1", { ...saved, projectId: "1", repositoryId: 1 });
+    records.set("identity:other", {
+      ...saved,
+      projectId: "other",
+      repositoryId: 1,
+    });
+    await warm.step(reconcile(0));
+    await warm.step(reconcile(1));
+    expect(records.get("repository:warm:1")).toMatchObject({
+      reason: "identity-conflict",
+    });
+    expect(records.get("identity:0")).toStrictEqual({
+      ...saved,
+      repositoryUrl: "https://github.com/owner/repo-0",
+    });
+    expect(calls).toStrictEqual({ lists: 1, writes: 1 });
+  });
+
+  it("uses a successful write to prevent a second repository claiming the project", async () => {
+    const { calls, records, runner } = identityFixture();
+    const warm = runner();
+    await warm.step(reconcile(0));
+    const next = reconcile(1);
+    next.checkpoint.projects = next.checkpoint.projects
+      .filter(({ id }) => id === "0")
+      .map((project) => ({
+        ...project,
+        urls: repositories.map(({ url }) => url),
+      }));
+    await warm.step(next);
+    expect(records.get("repository:warm:1")).toMatchObject({
+      reason: "identity-conflict",
+    });
+    expect(calls).toStrictEqual({ lists: 1, writes: 1 });
+  });
+
+  it.each([true, false])(
+    "reloads after a rejected put (committed %s)",
+    async (committed) => {
+      const { calls, runner, storage } = identityFixture();
+      const warm = runner();
+      const { put } = storage;
+      storage.put = async (key, value) => {
+        if (committed) {
+          await put(key, value);
+        }
+
+        throw new Error("lost confirmation");
+      };
+
+      await expect(warm.step(reconcile(0))).rejects.toMatchObject({
+        operation: "save-identity",
+      });
+      storage.put = put;
+      await warm.step(reconcile(0));
+      expect(calls).toStrictEqual({ lists: 2, writes: 1 });
+    }
+  );
 });
 
 const runSteps = async (

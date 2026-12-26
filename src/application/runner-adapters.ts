@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, flow, Predicate, Schema } from "effect";
 
 import {
   IdentitySchema,
@@ -71,7 +71,9 @@ type EffectPort<T> = {
 };
 
 /** Durable persistence operations. */
-export type NativeStore = EffectPort<ReconciliationStore>;
+export type NativeStore = EffectPort<ReconciliationStore> & {
+  readonly beginRun?: (runId: string) => void;
+};
 
 type ProviderPort<T> = {
   [K in keyof T]: T[K] extends (...args: infer A) => Promise<infer R>
@@ -221,33 +223,107 @@ export const nativeOptions = (
   teamKey,
 });
 
+interface StoragePort {
+  readonly get: DurableObjectStorage["get"];
+  readonly list: (options: { prefix: string }) => Promise<Map<string, unknown>>;
+  readonly put: (
+    key: string,
+    value: string | typeof IdentitySchema.Type | RepositoryStatus
+  ) => Promise<void>;
+}
+
+const decodeIdentity = flow(
+  Schema.decodeUnknownEffect(IdentitySchema),
+  Effect.mapError(() => new PersistenceError({ operation: "decode-identity" }))
+);
+
+interface Entry {
+  identity: typeof IdentitySchema.Type;
+  canonical: boolean;
+}
+
+// RunCoordinator serializes steps and this adapter owns all identity writes.
+const identityStore = (
+  storage: StoragePort
+): Pick<NativeStore, "beginRun" | "identities" | "saveIdentity"> => {
+  let activeRun: string | undefined;
+  let cache: Map<string, Entry> | null = null;
+
+  const identities = Effect.fn("Persistence.identities")(
+    function* identities() {
+      if (cache) {
+        return Array.from(cache.values(), (entry) => entry.identity);
+      }
+
+      const values = yield* promise(
+        "identities",
+        async () => await storage.list({ prefix: "identity:" })
+      );
+
+      const decoded = new Map<string, Entry>();
+
+      for (const [key, value] of values) {
+        const identity = yield* decodeIdentity(value);
+
+        const canonical =
+          Predicate.isObject(value) &&
+          Object.keys(value).length === Object.keys(identity).length;
+
+        decoded.set(key, { canonical, identity });
+      }
+
+      cache = decoded;
+
+      return Array.from(decoded.values(), (entry) => entry.identity);
+    }
+  );
+
+  const saveIdentity: NativeStore["saveIdentity"] = Effect.fn(
+    "Persistence.saveIdentity"
+  )(function* saveIdentity(identity) {
+    const value = yield* decodeIdentity(identity);
+    const key = `identity:${value.repositoryId}`;
+    const previous = cache?.get(key);
+
+    if (
+      previous?.canonical === true &&
+      previous.identity.repositoryId === value.repositoryId &&
+      previous.identity.projectId === value.projectId &&
+      previous.identity.repositoryUrl === value.repositoryUrl
+    ) {
+      return;
+    }
+
+    // A rejected or interrupted put may already have committed.
+    const snapshot = cache;
+    cache = null;
+    yield* promise("save-identity", async () => {
+      await storage.put(key, value);
+    });
+    snapshot?.set(key, { canonical: true, identity: value });
+    cache = snapshot;
+  });
+
+  return {
+    beginRun(runId) {
+      if (activeRun !== runId) {
+        activeRun = runId;
+        cache = null;
+      }
+    },
+    identities,
+    saveIdentity,
+  };
+};
+
 /** Adapt durable storage.
  * @param storage - Durable storage.
  * @returns Persistence operations.
  */
 export const nativePersistenceService = (
-  storage: DurableObjectStorage
+  storage: StoragePort
 ): NativeStore => ({
-  identities: Effect.fn("Persistence.identities")(function* identities() {
-    const values = yield* promise(
-      "identities",
-      async () => await storage.list({ prefix: "identity:" })
-    );
-
-    const decoded: (typeof IdentitySchema.Type)[] = [];
-
-    for (const value of values.values()) {
-      decoded.push(
-        yield* Schema.decodeUnknownEffect(IdentitySchema)(value).pipe(
-          Effect.mapError(
-            () => new PersistenceError({ operation: "decode-identity" })
-          )
-        )
-      );
-    }
-
-    return decoded;
-  }),
+  ...identityStore(storage),
   intent: Effect.fn("Persistence.intent")(function* intent(id, kind) {
     const key = `intent:${id}:${kind}`;
     const found = yield* promise("intent", async () => await storage.get(key));
@@ -281,19 +357,4 @@ export const nativePersistenceService = (
       await storage.put(`repository:${value.runId}:${id}`, value);
     });
   }),
-  saveIdentity: Effect.fn("Persistence.saveIdentity")(
-    function* saveIdentity(identity) {
-      const value = yield* Schema.decodeUnknownEffect(IdentitySchema)(
-        identity
-      ).pipe(
-        Effect.mapError(
-          () => new PersistenceError({ operation: "decode-identity" })
-        )
-      );
-
-      yield* promise("save-identity", async () => {
-        await storage.put(`identity:${value.repositoryId}`, value);
-      });
-    }
-  ),
 });
